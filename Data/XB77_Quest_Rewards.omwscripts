@@ -1,0 +1,2 @@
+GLOBAL: scripts/xb77/quest_rewards/global.lua
+PLAYER: scripts/xb77/quest_rewards/player.lua

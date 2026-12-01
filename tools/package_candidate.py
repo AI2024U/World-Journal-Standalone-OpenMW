@@ -7,7 +7,7 @@ files = sorted(p for p in (root / 'Data').rglob('*') if p.is_file())
 assert files and (root / 'Data/WorldJournal.omwscripts').is_file()
 assert (root / 'Data/scripts/xb77/world_journal/player.lua').is_file()
 allowed = {'.lua', '.omwscripts', '.png', '.wav'}
-assert all(not p.is_symlink() and p.suffix.lower() in allowed and '%' not in p.relative_to(root).as_posix() for p in files)
+assert all(not p.is_symlink() and (p.suffix.lower() in allowed or p == root / 'Data/XB77_Quest_Rewards.esm') and '%' not in p.relative_to(root).as_posix() for p in files)
 paths = [p.relative_to(root).as_posix() for p in files]
 assert len(paths) == len(set(x.casefold() for x in paths))
 assert all((root / 'demos' / n).is_file() for n in ('World_Journal_01_Quest_Tracking.gif','World_Journal_02_Misty_Fog.gif','World_Journal_03_Local_Maps.gif'))

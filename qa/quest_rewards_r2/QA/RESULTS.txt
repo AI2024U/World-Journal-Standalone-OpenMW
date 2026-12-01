@@ -1,0 +1,1 @@
+PASS: original 16 PNG and 1 WAV byte matching, image decoding, Lua 5.4 syntax, unchanged R1 ESM and global script, synthetic 758-record registry and 3 Mages Guild completions, 600 gold, 12 skill credits, one horn call per quest, modal and stance gating, defer/reopen, save/load, reopened quest suppression. Actual engine gameplay and old save migration pending.
