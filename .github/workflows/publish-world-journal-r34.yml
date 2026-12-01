@@ -1,0 +1,72 @@
+name: Publish accepted World Journal R3.4 release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify accepted R3.4 source and CI artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/46647911078 --jq .conclusion)" = success
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/46647911078 --jq .head_sha)" = 8e503dc49cf8647bbddecb832ebeaf0c69b2ee61
+          git diff --exit-code 8e503dc49cf8647bbddecb832ebeaf0c69b2ee61 HEAD -- Data qa/quest_rewards_r3
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46647911078
+          name: World_Journal_Standalone_R34_Candidate
+          path: accepted/full
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46647911078
+          name: World_Journal_R34_Reward_Update
+          path: accepted/update
+      - name: Verify accepted ZIPs and refresh release documentation only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+          root=Path.cwd()
+          out=root/'dist'
+          out.mkdir(exist_ok=True)
+          for kind,name,count in [('full','World_Journal_Standalone_R34.zip',196),('update','World_Journal_R34_Reward_Update.zip',None)]:
+              paths=list((root/'accepted'/kind).glob('*.zip'))
+              assert len(paths)==1,(kind,paths)
+              with ZipFile(paths[0]) as src, ZipFile(out/name,'w',ZIP_DEFLATED,compresslevel=6) as dst:
+                  assert src.testzip() is None
+                  names=src.namelist()
+                  assert len(names)==len(set(n.casefold() for n in names))
+                  data=[n for n in names if n.startswith('Data/') and not n.endswith('/')]
+                  if count is not None: assert len(data)==count
+                  for n in names:
+                      assert not n.startswith(('/', '\\')) and '..' not in Path(n).parts
+                      if n.startswith('Data/') and not n.endswith('/'):
+                          assert (root/n).is_file() and src.read(n)==(root/n).read_bytes(),n
+                      if n=='README.txt': dst.write(root/'README.txt',n)
+                      elif n=='Upgrade/R3_README.txt': dst.write(root/'Upgrade/R3_README.txt',n)
+                      else: dst.writestr(n,src.read(n))
+                  dst.write(root/'RELEASE_R34.md','RELEASE_R34.md')
+              with ZipFile(out/name) as z: assert z.testzip() is None
+              print(name,(out/name).stat().st_size,hashlib.sha256((out/name).read_bytes()).hexdigest())
+          PY
+      - name: Publish new release without modifying previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view WorldJournalR34 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'; exit 1
+          fi
+          gh release create WorldJournalR34 dist/World_Journal_Standalone_R34.zip dist/World_Journal_R34_Reward_Update.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "World Journal Standalone R3.4" --notes-file RELEASE_R34.md --latest

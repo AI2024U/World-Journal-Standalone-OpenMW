@@ -1,3 +1,18 @@
+WORLD JOURNAL STANDALONE - R3.4 ACCEPTED BASELINE
+OpenMW 0.52 | P36 World Journal + R3.4 Quest Rewards
+Owner-confirmed gameplay test: 2026-12-01. Accepted Concept B.
+Successful CI: https://github.com/AI2024U/World-Journal-Standalone-OpenMW/actions/runs/46647911078
+
+INSTALL / UPGRADE
+Back up saves and active configuration. Extract the Data directory to the existing World Journal mod directory and overwrite. For a new install, add Data as a data directory in OpenMW Launcher.
+Keep Morrowind.esm, Tribunal.esm and Bloodmoon.esm first. Enable XB77_Quest_Rewards.esm, WorldJournal.omwscripts and XB77_Quest_Rewards.omwscripts once. Disable legacy World Journal priority and reward manifests; do not remove unrelated mods or reset saved receipts. See Upgrade/README.txt and Upgrade/WorldJournal_Upgrade.cfg for safe configuration merging.
+
+R3.4
+Collect XP Reward (N) appears beneath Luck in the reference centered Stats panel; a World Journal claim entry and F7 provide alternative recall routes. The bronze button uses the existing P23F texture and native thick frame when available, with outlined native menu glyphs and a gold pulse. The positionable overlay is not a native Stats child; right-click and arrows adjust placement for other layouts. No font binaries included. Three major skills and one minor skill, each 100 XP plus (5 + 2*(player level-1)) percent of the skill requirement; 200 gold per newly detected completed quest. Deferred XP remains queued. Existing previously paid or baselined quests are not automatically repaid.
+The owner-provided recording shows Stats access, original picker, skill selection and return to gameplay. CI passed synthetic persistence, exclusivity, scaling, XP carryover and duplicate prevention. Comprehensive DLC gameplay, stock OpenMW layout and every save migration are not independently verified. Inherited asset redistribution rights have not been independently audited. No original game masters, executables, private logs, saves, personal paths or gameplay recordings included.
+The earlier release remains available. R3.4 requires no RedSun executable changes or other mods.
+
+--- Historical P36/R2 development notes ---
 WORLD JOURNAL - STANDALONE OPENMW 0.52 - P36 QUEST COVERAGE CORRECTION - PRIVATE TEST CANDIDATE
 
 Requires stock OpenMW 0.52, Morrowind.esm, Tribunal.esm and Bloodmoon.esm.
