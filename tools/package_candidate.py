@@ -14,10 +14,14 @@ assert all((root / 'demos' / n).is_file() for n in ('World_Journal_01_Quest_Trac
 assert len(list((root/'Data/textures/xb77/world_journal/local_atlas_p34').glob('area_*.png'))) == 91
 out = root / 'dist/World_Journal_Standalone_Candidate.zip'
 out.parent.mkdir(exist_ok=True)
+upgrade = [root/'Upgrade/WorldJournal_Upgrade.cfg', root/'Upgrade/README.txt']
+assert all(p.is_file() for p in upgrade)
+assert (root/'Data/WorldJournal.omwscripts').read_text().strip() == 'PLAYER: scripts/xb77/world_journal/player.lua'
+assert (root/'Data/XB77_Quest_Rewards.omwscripts').read_text().splitlines() == ['GLOBAL: scripts/xb77/quest_rewards/global.lua', 'PLAYER: scripts/xb77/quest_rewards/player.lua']
 with ZipFile(out, 'w', ZIP_DEFLATED, compresslevel=6) as z:
-    for p in files + [root/'README.txt', root/'QUEST_COVERAGE.txt']:
+    for p in files + [root/'README.txt', root/'QUEST_COVERAGE.txt'] + upgrade:
         z.write(p, p.relative_to(root).as_posix())
 with ZipFile(out) as z:
     assert z.testzip() is None
-    assert len(z.namelist()) == len(files)+2
+    assert len(z.namelist()) == len(files)+2+len(upgrade)
 print(f'Validated {len(files)} mod files; candidate ZIP {out.stat().st_size} bytes. Gameplay not tested.')
