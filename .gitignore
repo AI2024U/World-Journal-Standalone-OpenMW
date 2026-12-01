@@ -1,0 +1,12 @@
+/dist/
+__pycache__/
+*.pyc
+*.log
+*.omwsave
+*.esm
+*.bsa
+*.exe
+*.dll
+openmw.cfg
+settings.cfg
+launcher.cfg

@@ -1,0 +1,14 @@
+P36 ORIGINAL THREE-MASTER AUDIT
+Morrowind.esm, Tribunal.esm, Bloodmoon.esm
+Journal IDs: 758
+Effective journal stages: 3357
+Indexed journal INFO IDs: 3357
+Original audit world-area evidence: 714
+Geographical rows accepted by P36 synthetic fixtures: 712 (653 Vvardenfell, 59 Solstheim schematic)
+Ambiguous common-word Arrow rows excluded: 2
+Named location rows: 61
+Originally unresolved/ambiguous rows: 2582
+All active journal IDs eligible for primary tracking; no geographical pin without sufficient evidence.
+Native local maps: 91 (base game only)
+Offline assertions passed: 30620
+Stock OpenMW gameplay: not yet verified
