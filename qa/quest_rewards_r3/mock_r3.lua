@@ -40,13 +40,13 @@ assert(pl.interface.pendingCount()==3)
 mode='Interface';statsVisible=true;tick()
 local row=shown.xb77_collect_xp_reward;assert(row and row.content.label.props.text=='Collect XP Reward (3)')
 level=5;row.events.mousePress({button=1});statsVisible=false;tick();tick();assert(shown.xb77_reward_picker_p21)
-local function claim()key('Enter');key('DownArrow');key('Enter');key('DownArrow');key('Enter');key('RightArrow');key('Enter');key('F9')end
+local function claim()key('Enter');key('DownArrow');key('Enter');key('DownArrow');key('Enter');key('RightArrow');key('UpArrow');key('UpArrow');key('Enter');key('F9')end
 claim();for i=1,40 do tick()end
 assert(pl.interface.pendingCount()==2 and gold==600)
-for _,id in ipairs({'m1','m2','m3','n1'})do assert(math.abs(awarded[id]-113)<.0001,id);assert(stats[id].base==11)end
+for _,id in ipairs({'m1','m2','m3','n1'})do assert(type(awarded[id])=='number' and math.abs(awarded[id]-113)<.0001,'first claim: '..id);assert(stats[id].base==11)end
 key('F9');tick();tick();claim();for i=1,40 do tick()end;assert(pl.interface.pendingCount()==1)
 key('F9');tick();tick();claim();for i=1,40 do tick()end;assert(pl.interface.pendingCount()==0 and gold==600)
-for _,id in ipairs({'m1','m2','m3','n1'})do assert(math.abs(awarded[id]-339)<.0001,id)end
+for _,id in ipairs({'m1','m2','m3','n1'})do assert(type(awarded[id])=='number' and math.abs(awarded[id]-339)<.0001,'third claim: '..id)end
 assert(horns==3)
 gs=g.engineHandlers.onSave();ps=pl.engineHandlers.onSave();g.engineHandlers.onLoad(gs);pl.engineHandlers.onLoad(ps);tick();assert(pl.interface.pendingCount()==0 and gold==600)
 quests.mg_2.finished=false;tick();quests.mg_2.finished=true;tick();assert(pl.interface.pendingCount()==0)
