@@ -89,7 +89,8 @@ jobs:
       - name: Commit verified candidate source without replacing stable release
         run: |
           set -euo pipefail
-          git add Data/XB77_Quest_Rewards.esm Data/XB77_Quest_Rewards.omwscripts Data/scripts/xb77/quest_rewards Data/textures/xb77/quest_rewards Data/sound/xb77/quest_rewards qa/quest_rewards_r2 tools/package_candidate.py README.txt
+          git add -f -- Data/XB77_Quest_Rewards.esm
+          git add Data/XB77_Quest_Rewards.omwscripts Data/scripts/xb77/quest_rewards Data/textures/xb77/quest_rewards Data/sound/xb77/quest_rewards qa/quest_rewards_r2 tools/package_candidate.py README.txt
           if git diff --cached --quiet; then
             echo 'R2 already imported.'
           else
