@@ -14,7 +14,7 @@ assert all((root / 'demos' / n).is_file() for n in ('World_Journal_01_Quest_Trac
 assert len(list((root/'Data/textures/xb77/world_journal/local_atlas_p34').glob('area_*.png'))) == 91
 out = root / 'dist/World_Journal_Standalone_Candidate.zip'
 out.parent.mkdir(exist_ok=True)
-upgrade = [root/'Upgrade/WorldJournal_Upgrade.cfg', root/'Upgrade/README.txt']
+upgrade = [root/'Upgrade/WorldJournal_Upgrade.cfg', root/'Upgrade/README.txt', root/'Upgrade/R3_README.txt']
 assert all(p.is_file() for p in upgrade)
 assert (root/'Data/WorldJournal.omwscripts').read_text().strip() == 'PLAYER: scripts/xb77/world_journal/player.lua'
 assert (root/'Data/XB77_Quest_Rewards.omwscripts').read_text().splitlines() == ['GLOBAL: scripts/xb77/quest_rewards/global.lua', 'PLAYER: scripts/xb77/quest_rewards/player.lua']

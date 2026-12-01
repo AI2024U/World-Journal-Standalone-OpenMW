@@ -1,5 +1,9 @@
 -- P20: save-local, one reward per native finished quest ID.
-local M={GOLD=200,MAJOR_FRACTION=.02,MAJOR_XP=25,MINOR_FRACTION=.01,MINOR_XP=20}
+local M={GOLD=200,MAJOR_FRACTION=.05,MAJOR_XP=100,MINOR_FRACTION=.05,MINOR_XP=100}
+function M.rate(level)
+    assert(type(level)=='number' and level==level and level>=1 and level<math.huge,'invalid level')
+    return .05+.02*(math.floor(level)-1)
+end
 function M.new(saved)
     if type(saved)=='table' and saved.version==1 then
         return {version=1, initialized=saved.initialized==true, rewarded=saved.rewarded or {}, pending=saved.pending or {}}

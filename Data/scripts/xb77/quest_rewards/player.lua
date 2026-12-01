@@ -6,17 +6,21 @@ local ui=require('openmw.ui')
 local input=require('openmw.input')
 local I=require('openmw.interfaces')
 local menu=require('scripts.xb77.quest_rewards.reward_menu')
-local function fresh() return {queue={},receipts={},order={},deferred=false,celebrated={}} end
+local policy=require('scripts.xb77.quest_rewards.reward_policy')
+local progress=require('scripts.xb77.quest_rewards.claim_progress')
+local button=require('scripts.xb77.quest_rewards.claim_button')
+local function fresh() return {queue={},receipts={},order={},deferred={},celebrated={},claimAnchor={x=.025,y=.43}} end
 local state=fresh()
 local picker,request,requestAt,owned,delay=nil,nil,nil,false,0
 local reported=false
-local function log(s) print('[XB77 Quest Rewards R2] '..s) end
+local manualId,activeId=nil,nil
+local function log(s) print('[XB77 Quest Rewards R3] '..s) end
 local function ack(id) core.sendGlobalEvent('XB77QR_Ack_R1',{id=id}) end
 local function offer(item)
     if type(item)~='table' or type(item.id)~='string' or type(item.config)~='table' then return end
     if state.receipts[item.id] and state.receipts[item.id].done then ack(item.id);return end
     if not state.queue[item.id] then
-        state.queue[item.id]=item;state.order[#state.order+1]=item.id;state.deferred=false
+        state.queue[item.id]=item;state.order[#state.order+1]=item.id 
         log('queued popup '..item.id)
     end
 end
@@ -25,6 +29,26 @@ local function close(remove)
     local wasOwned=owned;owned=false;request=nil;requestAt=nil
     if remove and wasOwned and I.UI.getMode()==I.UI.MODE.Interface then I.UI.removeMode(I.UI.MODE.Interface) end
 end
+local function pendingCount()
+    local n=0;for id in pairs(state.queue) do if not (state.receipts[id] and state.receipts[id].done) then n=n+1 end end;return n
+end
+local function nextPending(manual)
+    for _,id in ipairs(state.order) do
+        if state.queue[id] and not (state.receipts[id] and state.receipts[id].done) and (manual or not state.deferred[id]) then return id end
+    end
+end
+local function statsVisible()
+    return I.UI and I.UI.getMode()==I.UI.MODE.Interface and I.UI.isWindowVisible and I.UI.isWindowVisible('Stats')
+end
+local function manualClaim()
+    if picker or request or state.applying then return end
+    local id=nextPending(true);if not id then return end
+    local mode=I.UI.getMode()
+    if mode~=nil and not statsVisible() then return end
+    manualId=id;delay=0;button.hide()
+    if mode~=nil then I.UI.removeMode(I.UI.MODE.Interface) end
+end
+local function rateNow()return policy.rate(types.Actor.stats.level(self.object).current)end
 local function safe()
     local a=self.object
     if not a or not a.cell or types.Actor.isDead(a) or types.NPC.isWerewolf(self) then return false end
@@ -58,29 +82,49 @@ local function confirm(item,chosen,major,minor)
     local S=I.SkillProgression
     if not S or not S.getSkillProgressRequirement or not S.skillUsed then return false end
     receipt=receipt or {credited={},chosen=chosen};state.receipts[id]=receipt
-    receipt.credited=receipt.credited or {}
-    for i,k in ipairs(chosen) do
-        if not receipt.credited[k] then
-            local xp=i<=3 and item.config.major or item.config.minor
-            local rate=i<=3 and item.config.majorRate or item.config.minorRate
-            local req=S.getSkillProgressRequirement(k)
-            if type(req)~='number' or req<=0 or req~=req or req==math.huge then return false end
-            local amount=xp+rate*req
-            S.skillUsed(k,{skillGain=amount,source='xb77QuestReward'})
-            receipt.credited[k]=true
-            log('skill credited '..id..' '..k..' amount='..amount)
-        end
-    end
-    receipt.done=true;state.queue[id]=nil
-    for i,k in ipairs(state.order) do if k==id then table.remove(state.order,i);break end end
-    ack(id);close(true);delay=core.getRealTime()+.75
+    receipt.credited=receipt.credited or {};receipt.chosen=receipt.chosen or chosen
+    receipt.rate=receipt.rate or rateNow();receipt.flat=receipt.flat or policy.MAJOR_XP
+    state.applying=id;state.deferred[id]=nil
+    close(true);activeId=nil;delay=core.getRealTime()+.75
+    log('claim started '..id..' rate='..receipt.rate)
     return true
+end
+local function advance(now)
+    local id=state.applying;local receipt=state.receipts[id]
+    if not receipt or not state.queue[id] then state.applying=nil;return end
+    if I.UI.getMode()~=nil or not safe() then return end
+    local S=I.SkillProgression
+    if not S or not S.getSkillProgressRequirement or not S.skillUsed then return end
+    local result,reason=progress.step(receipt,function(k)
+        local s=types.NPC.stats.skills[k](self.object);return s.base,s.progress
+    end,S.getSkillProgressRequirement,function(k,amount)
+        S.skillUsed(k,{skillGain=amount,source='xb77QuestReward'})
+    end,now)
+    if result=='done' then
+        receipt.done=true;state.queue[id]=nil;state.deferred[id]=nil;state.applying=nil
+        for i,k in ipairs(state.order) do if k==id then table.remove(state.order,i);break end end
+        ack(id);delay=now+.75;ui.showMessage('Quest XP reward collected. '..pendingCount()..' remaining.')
+    elseif result=='blocked' then
+        state.applying=nil;state.deferred[id]=true
+        log('allocation paused '..id..': '..tostring(reason));ui.showMessage('XP allocation paused; reward retained. Check OpenMW log.')
+    end
+end
+local function deferCurrent()
+    if activeId then state.deferred[activeId]=true end
+    close(true);activeId=nil;delay=core.getRealTime()+.75
 end
 local function frame()
     if not I.UI then return end
     local now=core.getRealTime()
+    if not picker and not request and not state.applying and statsVisible() then
+        button.frame(pendingCount(),state.claimAnchor,manualClaim)
+    else button.hide() end
+    if state.applying then advance(now);return end
     if picker then
-        if I.UI.getMode()~=I.UI.MODE.Interface then close(false);delay=now+5;return end
+        if I.UI.getMode()~=I.UI.MODE.Interface then
+            if activeId then state.deferred[activeId]=true end
+            close(false);activeId=nil;delay=now+.75;return
+        end
         picker.frame();return
     end
     if request then
@@ -88,6 +132,7 @@ local function frame()
             owned=true
             local item=state.queue[request];local major,minor=classLists()
             if not item or not major then close(true);delay=now+5;return end
+            activeId=item.id
             local s=menu.new(major,minor)
             local receipt=state.receipts[item.id]
             if receipt and receipt.chosen then
@@ -100,7 +145,7 @@ local function frame()
                 local ok,result=pcall(confirm,item,chosen,major,minor)
                 if not ok then log('allocation error: '..tostring(result));ui.showMessage('Reward allocation interrupted; pending reward retained.');return false end
                 return result
-            end,function() close(true);delay=core.getRealTime()+15 end,celebrate)
+            end,deferCurrent,celebrate,(receipt and receipt.rate) or rateNow(),(receipt and receipt.flat) or policy.MAJOR_XP,pendingCount())
             state.celebrated[item.id]=true
             log('original P23F picker opened '..item.id)
         elseif I.UI.getMode()~=nil or now-requestAt>1 or now<requestAt then close(false);delay=now+5 end
@@ -108,17 +153,21 @@ local function frame()
     end
     local j,q=I.XB77WorldJournal,I.XB77QuickConsume
     if (j and j.isBusy()) or (q and q.isBusy()) then return end
-    if now<delay or I.UI.getMode()~=nil or not state.order[1] or not state.queue[state.order[1]] or not safe() or not classLists() or not I.SkillProgression then return end
-    request=state.order[1];requestAt=now;I.UI.addMode(I.UI.MODE.Interface,{windows={}})
+    local id=manualId or nextPending(false)
+    if now<delay or I.UI.getMode()~=nil or not id or not state.queue[id] or not safe() or not classLists() or not I.SkillProgression then return end
+    manualId=nil;request=id;requestAt=now;I.UI.addMode(I.UI.MODE.Interface,{windows={}})
 end
 local function guarded(fn,...)
     local ok,err=pcall(fn,...)
-    if not ok then pcall(close,true);delay=core.getRealTime()+15;if not reported then log('picker error: '..tostring(err));reported=true end end
+    if not ok then
+        if activeId then state.deferred[activeId]=true end
+        if state.applying then state.deferred[state.applying]=true;state.applying=nil end
+        pcall(close,true);pcall(button.hide);activeId=nil;delay=core.getRealTime()+15;if not reported then log('picker error: '..tostring(err));reported=true end end
 end
-return {interfaceName='XB77RewardPicker',interface={isBusy=function() return picker~=nil or request~=nil end},engineHandlers={
+return {interfaceName='XB77RewardPicker',interface={isBusy=function() return picker~=nil or request~=nil or state.applying~=nil end,pendingCount=pendingCount,collect=manualClaim},engineHandlers={
     onFrame=function() guarded(frame) end,
     onControllerButtonPress=function(id) if picker then guarded(picker.press,id) end end,
-    onKeyPress=function(e) if picker then guarded(picker.key,e) elseif e.code==input.KEY.F9 then state.deferred=false;delay=0 end end,
+    onKeyPress=function(e) if picker then guarded(picker.key,e) elseif statsVisible() and button.move(e,state.claimAnchor) then return elseif e.code==input.KEY.F9 then guarded(manualClaim) end end,
     onSave=function() return state end,
-    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};state.celebrated=state.celebrated or {};state.deferred=false;delay=0;reported=false end
+    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};state.celebrated=state.celebrated or {};state.deferred=type(state.deferred)=='table' and state.deferred or {};state.claimAnchor=type(state.claimAnchor)=='table' and state.claimAnchor or {x=.025,y=.43};manualId=nil;activeId=nil;button.hide();delay=0;reported=false end
 },eventHandlers={XB77QR_Offer_R1=offer}}

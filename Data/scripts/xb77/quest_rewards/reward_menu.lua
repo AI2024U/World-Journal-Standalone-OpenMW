@@ -41,7 +41,8 @@ local function skillName(id)
     local ok,name=pcall(function() return core.stats.Skill.record(id).name end)
     return ok and name or id
 end
-function M.attach(s,title,confirm,defer,celebrate)
+function M.attach(s,title,confirm,defer,celebrate,rate,flat,pending)
+    rate=rate or policy.MAJOR_FRACTION;flat=flat or policy.MAJOR_XP;pending=pending or 1
     local root,screenX,screenY,armed
     local closed=false
     -- A can be consumed by the native GUI; use its physical state as a fallback.
@@ -93,9 +94,9 @@ function M.attach(s,title,confirm,defer,celebrate)
         img('reward_frame',0,0,1160,760,'reward_panel_p23f')
         img('reward_header',18,18,1124,80,'reward_button_p23f')
         txt('title',44,31,900,50,'Quest Completed — Choose Reward Skills',34,gold)
-        txt('quest',44,113,900,78,title..'  |  +200 bonus gold',25,cream)
-        txt('major_heading',44,205,510,48,'Major skills: '..M.count(s)..(' / 3  (+%g%% +%g XP each)'):format(policy.MAJOR_FRACTION*100,policy.MAJOR_XP),24,gold)
-        txt('minor_heading',598,205,510,48,'Minor skill: '..(s.minorChoice and '1' or '0')..(' / 1  (+%g%% +%g XP)'):format(policy.MINOR_FRACTION*100,policy.MINOR_XP),24,gold)
+        txt('quest',44,113,900,78,title..'  |  +200 bonus gold  |  '..pending..' pending',25,cream)
+        txt('major_heading',44,205,510,48,'Major skills: '..M.count(s)..(' / 3  (+%g%% +%g XP each)'):format(rate*100,flat),24,gold)
+        txt('minor_heading',598,205,510,48,'Minor skill: '..(s.minorChoice and '1' or '0')..(' / 1  (+%g%% +%g XP)'):format(rate*100,flat),24,gold)
         for col,list in ipairs({s.major,s.minor}) do
             for row,id in ipairs(list) do
                 local x=col==1 and 44 or 598;local y=260+(row-1)*66
