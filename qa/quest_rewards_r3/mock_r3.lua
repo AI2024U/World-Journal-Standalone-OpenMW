@@ -47,12 +47,24 @@ assert(row.props.size.x==189 and row.props.size.y==23 and row.content.label.prop
 assert(row.events.mousePress,'claim row must be clickable')
 -- Verify actual native template inheritance as well as the fallback above.
 local defaultText={type=ui.TYPE.Text,props={textSize=12}}
-I.MWUI={templates={textNormal=defaultText}}
+local thickBorder={type=ui.TYPE.Widget,props={}}
+I.MWUI={templates={textNormal=defaultText,bordersThick=thickBorder}}
 tick()
 row=shown.xb77_collect_xp_reward
 assert(row and row.content.label.template==defaultText,'use standard Morrowind-style MWUI font')
 assert(row.content.label.props.textSize==nil,'do not override native menu font size')
 assert(row.events.mousePress,'native font claim row remains clickable')
+assert(row.content.bronze_bevel.template==thickBorder,'use actual native thick border')
+local outlines=0
+for _,child in ipairs(row.content) do
+    if child.name:match('^outline_') then
+        outlines=outlines+1
+        assert(child.template==defaultText and child.props.text==row.content.label.props.text)
+        assert(child.props.textColor[1]==0 and child.props.textColor[2]==0 and child.props.textColor[3]==0)
+        assert(child.props.ignorePointerEvents and child.props.textSize==nil)
+    end
+end
+assert(outlines==8,'full black glyph outline')
 level=5;row.events.mousePress({button=1});statsVisible=false;tick();tick();assert(shown.xb77_reward_picker_p21)
 local function claim()key('Enter');key('DownArrow');key('Enter');key('DownArrow');key('Enter');key('RightArrow');key('UpArrow');key('UpArrow');key('Enter');key('F7')end
 claim();for i=1,40 do tick()end
@@ -69,4 +81,4 @@ gs=g.engineHandlers.onSave();ps=pl.engineHandlers.onSave();g.engineHandlers.onLo
 quests.mg_2.finished=false;tick();quests.mg_2.finished=true;tick();assert(pl.interface.pendingCount()==0)
 local P=require('scripts.xb77.quest_rewards.reward_policy')
 assert(math.abs(P.rate(1)-.05)<1e-9 and math.abs(P.rate(2)-.07)<1e-9 and math.abs(P.rate(50)-1.03)<1e-9)
-print('PASS R3.3: native menu typography inheritance, compact Luck-row position and migration, missing Stats API, hidden Stats, Journal handoff, persistent queue, scaling, threshold carryover, three quests, no duplicates')
+print('PASS R3.4: Concept B thick native border and outlined glyphs, native menu typography inheritance, compact Luck-row position and migration, missing Stats API, hidden Stats, Journal handoff, persistent queue, scaling, threshold carryover, three quests, no duplicates')
