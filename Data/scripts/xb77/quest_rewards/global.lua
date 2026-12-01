@@ -56,6 +56,9 @@ local function update(dt)
     elapsed=elapsed+dt
     if elapsed<1 then return end
     elapsed=0
+    -- R3 is an exclusive World Journal feature. Never award or baseline
+    -- while its manifest is disabled. Keep existing saved receipts intact.
+    if not core.contentFiles.indexOf('WorldJournal.omwscripts') then return end
     local p=world.players[1]
     if not p then return end
     if not ready then setup(p) end

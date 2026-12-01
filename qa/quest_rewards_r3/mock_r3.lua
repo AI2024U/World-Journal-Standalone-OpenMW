@@ -5,7 +5,8 @@ local p={cell=true};local gold,horns,credits,widgets=0,0,0,0
 local g,pl
 local globals={xb77qr_version=1,xb77qr_gold=200,xb77qr_major_xp=25,xb77qr_minor_xp=20,xb77qr_major_rate=.02,xb77qr_minor_rate=.01}
 local now=0;local level=1;local stats={};local awarded={};local shown={}
-local core={getRealTime=function()return now end,contentFiles={indexOf=function()return 1 end},dialogue={journal={records=records}},stats={Skill={record=function(id)return {name=id}end}},sendGlobalEvent=function(_,d)g.eventHandlers.XB77QR_Ack_R1(d) end}
+local journalEnabled=false
+local core={getRealTime=function()return now end,contentFiles={indexOf=function(name)if name=='WorldJournal.omwscripts' and not journalEnabled then return nil end;return 1 end},dialogue={journal={records=records}},stats={Skill={record=function(id)return {name=id}end}},sendGlobalEvent=function(_,d)g.eventHandlers.XB77QR_Ack_R1(d) end}
 function p:sendEvent(_,item) pl.eventHandlers.XB77QR_Offer_R1(item) end
 local world={players={p},mwscript={getGlobalVariables=function()return globals end},createObject=function(id,n)assert(id=='gold_001');return {moveInto=function()gold=gold+n end} end}
 local stance=0
@@ -23,6 +24,10 @@ g=dofile(root..'global.lua');pl=dofile(root..'player.lua')
 local function tick(dt)now=now+(dt or 1);g.engineHandlers.onUpdate(dt or 1);pl.engineHandlers.onFrame() end
 local function key(k)pl.engineHandlers.onKeyPress({code=KEY[k]}) end
 quests.mg_1.finished=true;tick();assert(gold==0 and widgets==0)
+assert(not g.engineHandlers.onSave().initialized)
+journalEnabled=true;tick();assert(g.engineHandlers.onSave().initialized and gold==0)
+journalEnabled=false;quests.mg_2.finished=true;tick();assert(gold==0 and pl.interface.pendingCount()==0)
+journalEnabled=true
 quests.mg_2.finished=true;tick();tick();assert(horns==1 and widgets==1)
 key('Escape');tick();assert(widgets==0 and pl.interface.pendingCount()==1)
 for i=1,30 do tick()end;assert(widgets==0 and horns==1)

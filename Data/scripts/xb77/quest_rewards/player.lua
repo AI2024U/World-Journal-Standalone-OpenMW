@@ -17,6 +17,7 @@ local manualId,activeId=nil,nil
 local function log(s) print('[XB77 Quest Rewards R3] '..s) end
 local function ack(id) core.sendGlobalEvent('XB77QR_Ack_R1',{id=id}) end
 local function offer(item)
+    if not core.contentFiles.indexOf('WorldJournal.omwscripts') then return end
     if type(item)~='table' or type(item.id)~='string' or type(item.config)~='table' then return end
     if state.receipts[item.id] and state.receipts[item.id].done then ack(item.id);return end
     if not state.queue[item.id] then
@@ -40,7 +41,11 @@ end
 local function statsVisible()
     return I.UI and I.UI.getMode()==I.UI.MODE.Interface and I.UI.isWindowVisible and I.UI.isWindowVisible('Stats')
 end
+local function journalEnabled()
+    return core.contentFiles.indexOf('WorldJournal.omwscripts')~=nil and core.contentFiles.indexOf('WorldJournal.omwscripts')~=false
+end
 local function manualClaim()
+    if not journalEnabled() then return end
     if picker or request or state.applying then return end
     local id=nextPending(true);if not id then return end
     local mode=I.UI.getMode()
@@ -115,6 +120,12 @@ local function deferCurrent()
 end
 local function frame()
     if not I.UI then return end
+    if not journalEnabled() then
+        button.hide()
+        if picker or request then close(true) end
+        manualId=nil;activeId=nil
+        return
+    end
     local now=core.getRealTime()
     if not picker and not request and not state.applying and statsVisible() then
         button.frame(pendingCount(),state.claimAnchor,manualClaim)
