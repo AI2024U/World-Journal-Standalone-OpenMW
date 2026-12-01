@@ -13,8 +13,10 @@ local function fresh() return {queue={},receipts={},order={},deferred={},celebra
 local state=fresh()
 local picker,request,requestAt,owned,delay=nil,nil,nil,false,0
 local reported=false
+local overlayError=false
+local lastRStick=false
 local manualId,activeId=nil,nil
-local function log(s) print('[XB77 Quest Rewards R3] '..s) end
+local function log(s) print('[XB77 Quest Rewards R3.1] '..s) end
 local function ack(id) core.sendGlobalEvent('XB77QR_Ack_R1',{id=id}) end
 local function offer(item)
     if not core.contentFiles.indexOf('WorldJournal.omwscripts') then return end
@@ -38,20 +40,36 @@ local function nextPending(manual)
         if state.queue[id] and not (state.receipts[id] and state.receipts[id].done) and (manual or not state.deferred[id]) then return id end
     end
 end
+local function journalBusy()
+    local j=I.XB77WorldJournal
+    return j and j.isBusy and j.isBusy()
+end
+-- Controller menus and custom UI can report Stats hidden even while Interface is open.
+-- Make the claim entry available throughout the inventory Interface, not only Stats.
 local function statsVisible()
-    return I.UI and I.UI.getMode()==I.UI.MODE.Interface and I.UI.isWindowVisible and I.UI.isWindowVisible('Stats')
+    if not I.UI or I.UI.getMode()~=I.UI.MODE.Interface or journalBusy() then return false end
+    local q=I.XB77QuickConsume
+    if q and q.isBusy and q.isBusy() then return false end
+    return true
 end
 local function journalEnabled()
     return core.contentFiles.indexOf('WorldJournal.omwscripts')~=nil and core.contentFiles.indexOf('WorldJournal.omwscripts')~=false
 end
-local function manualClaim()
-    if not journalEnabled() then return end
-    if picker or request or state.applying then return end
-    local id=nextPending(true);if not id then return end
+local function manualClaim(fromJournal)
+    if not journalEnabled() or picker or request then return false end
+    if state.applying then ui.showMessage('Quest XP allocation in progress. Close menus to resume.');return false end
+    local id=nextPending(true)
+    if not id then ui.showMessage('No unclaimed quest XP rewards.');return false end
     local mode=I.UI.getMode()
-    if mode~=nil and not statsVisible() then return end
-    manualId=id;delay=0;button.hide()
-    if mode~=nil then I.UI.removeMode(I.UI.MODE.Interface) end
+    -- A World Journal handoff is queued before it closes its own native mode.
+    if fromJournal==true then
+        if not journalBusy() then return false end
+    elseif mode~=nil and not statsVisible() then return false end
+    manualId=id;delay=0
+    pcall(button.hide)
+    log('manual claim requested '..id..' pending='..pendingCount())
+    if not fromJournal and mode~=nil then I.UI.removeMode(I.UI.MODE.Interface) end
+    return true
 end
 local function rateNow()return policy.rate(types.Actor.stats.level(self.object).current)end
 local function safe()
@@ -128,8 +146,16 @@ local function frame()
     end
     local now=core.getRealTime()
     if not picker and not request and not state.applying and statsVisible() then
-        button.frame(pendingCount(),state.claimAnchor,manualClaim)
-    else button.hide() end
+        local ok,err=pcall(button.frame,pendingCount(),state.claimAnchor,manualClaim)
+        if not ok and not overlayError then
+            overlayError=true;log('claim overlay unavailable: '..tostring(err)..'; use World Journal claim or F7')
+            pcall(button.hide)
+        end
+        local b=input.CONTROLLER_BUTTON
+        local pressed=b.RightStick and input.isControllerButtonPressed(b.RightStick) or false
+        if pressed and not lastRStick and pendingCount()>0 then manualClaim(false) end
+        lastRStick=pressed
+    else pcall(button.hide);lastRStick=false end
     if state.applying then advance(now);return end
     if picker then
         if I.UI.getMode()~=I.UI.MODE.Interface then
@@ -178,7 +204,7 @@ end
 return {interfaceName='XB77RewardPicker',interface={isBusy=function() return picker~=nil or request~=nil or state.applying~=nil end,pendingCount=pendingCount,collect=manualClaim},engineHandlers={
     onFrame=function() guarded(frame) end,
     onControllerButtonPress=function(id) if picker then guarded(picker.press,id) end end,
-    onKeyPress=function(e) if picker then guarded(picker.key,e) elseif statsVisible() and button.move(e,state.claimAnchor) then return elseif e.code==input.KEY.F9 then guarded(manualClaim) end end,
+    onKeyPress=function(e) if picker then guarded(picker.key,e) elseif statsVisible() and button.move(e,state.claimAnchor) then return elseif input.KEY.F7 and e.code==input.KEY.F7 then guarded(manualClaim,false) end end,
     onSave=function() return state end,
-    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};state.celebrated=state.celebrated or {};state.deferred=type(state.deferred)=='table' and state.deferred or {};state.claimAnchor=type(state.claimAnchor)=='table' and state.claimAnchor or {x=.025,y=.43};manualId=nil;activeId=nil;button.hide();delay=0;reported=false end
+    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};local present={};for _,id in ipairs(state.order) do present[id]=true end;local missing={};for id in pairs(state.queue) do if not present[id] then missing[#missing+1]=id end end;table.sort(missing);for _,id in ipairs(missing) do state.order[#state.order+1]=id end;state.celebrated=state.celebrated or {};state.deferred=type(state.deferred)=='table' and state.deferred or {};state.claimAnchor=type(state.claimAnchor)=='table' and state.claimAnchor or {x=.025,y=.43};manualId=nil;activeId=nil;pcall(button.hide);delay=0;reported=false;overlayError=false;lastRStick=false;log('loaded pending='..pendingCount()) end
 },eventHandlers={XB77QR_Offer_R1=offer}}

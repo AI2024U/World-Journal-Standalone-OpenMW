@@ -115,7 +115,7 @@ function M.attach(s,title,confirm,defer,celebrate,rate,flat,pending)
         img('later_bg',598,621,510,60,'reward_button_p23f')
         txt('later',615,635,480,38,'B / Later (XP retained)',25,gold)
         hit('later_hit',598,621,510,60,later)
-        txt('help',44,700,1072,40,'D-pad / arrows: navigate    A / Enter: select    X / F9: confirm    B / Esc: later',22,cream)
+        txt('help',44,700,1072,40,'D-pad / arrows: navigate    A / Enter: select    X / F7: confirm    B / Esc: later',22,cream)
         local index=fxFrame()
         local origin=util.vector2(math.floor((screen.x-1160*scale)/2),math.floor((screen.y-760*scale)/2))
         local children={{name='reward_canvas',type=ui.TYPE.Widget,props={position=origin,size=v(1160,760),ignorePointerEvents=false,propagateEvents=false},content=ui.content(items)}}
@@ -170,7 +170,7 @@ function M.attach(s,title,confirm,defer,celebrate,rate,flat,pending)
     end,key=function(e)
         if closed then return end
         local k=input.KEY
-        if e.code==k.Escape then later();return elseif e.code==k.F9 then accept();return
+        if e.code==k.Escape then later();return elseif e.code==k.F7 then accept();return
         elseif (k.Return and e.code==k.Return) or (k.Enter and e.code==k.Enter) then M.toggle(s,s.column,s.row)
         elseif e.code==k.UpArrow then M.move(s,0,-1) elseif e.code==k.DownArrow then M.move(s,0,1) elseif e.code==k.LeftArrow then M.move(s,-1,0) elseif e.code==k.RightArrow then M.move(s,1,0) else return end
         render()

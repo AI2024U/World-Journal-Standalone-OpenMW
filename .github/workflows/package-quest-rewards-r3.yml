@@ -15,7 +15,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y lua5.4
-          for f in Data/scripts/xb77/quest_rewards/*.lua; do luac5.4 -p "$f"; done
+          for f in Data/scripts/xb77/quest_rewards/*.lua Data/scripts/xb77/world_journal/player.lua; do luac5.4 -p "$f"; done
           lua5.4 qa/quest_rewards_r3/mock_r3.lua
       - name: Package full standalone candidate
         run: python3 tools/package_candidate.py
@@ -24,19 +24,19 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile,ZIP_DEFLATED
-          files=[*Path('Data/scripts/xb77/quest_rewards').glob('*.lua'),Path('Upgrade/R3_README.txt')]
-          out=Path('dist/World_Journal_R3_Reward_Update.zip')
+          files=[*Path('Data/scripts/xb77/quest_rewards').glob('*.lua'),Path('Data/scripts/xb77/world_journal/player.lua'),Path('Upgrade/R3_README.txt')]
+          out=Path('dist/World_Journal_R31_Reward_Update.zip')
           with ZipFile(out,'w',ZIP_DEFLATED) as z:
               for p in files: z.write(p,p.as_posix())
           with ZipFile(out) as z: assert z.testzip() is None
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: World_Journal_Standalone_R3_Candidate
+          name: World_Journal_Standalone_R31_Candidate
           path: dist/World_Journal_Standalone_Candidate.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: World_Journal_R3_Reward_Update
-          path: dist/World_Journal_R3_Reward_Update.zip
+          name: World_Journal_R31_Reward_Update
+          path: dist/World_Journal_R31_Reward_Update.zip
           if-no-files-found: error

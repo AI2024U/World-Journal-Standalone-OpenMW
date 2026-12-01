@@ -638,6 +638,16 @@ render=function()
         hit(name,x,y,w,h,fn)
     end
     local function finish() finishCanvas(screen,x0,y0,pos,content) end
+    -- Exclusive World Journal claim entry; independent of native Stats visibility.
+    if active=='Journal' then
+        local rewards=I.XB77RewardPicker
+        local count=rewards and rewards.pendingCount and rewards.pendingCount() or 0
+        if count>0 then
+            button('collect_xp',440,111,510,55,'R3 / Collect XP Reward ('..count..')',function()
+                if rewards.collect(true) then close() end
+            end,true)
+        end
+    end
     image('frame',0,0,1920,1080,'frame')
     button('close',1676,111,174,55,'B / Close',close,false)
     button('journal',65,111,350,55,'X  Journal',function() selectPane('Journal') end,active=='Journal')
@@ -969,6 +979,14 @@ local function frame()
         end
     end
     if not opened or not wasOpen then return end
+    if active=='Journal' and b.RightStick then
+        local down=input.isControllerButtonPressed(b.RightStick)
+        if down and not heldButtons[b.RightStick] then
+            local rewards=I.XB77RewardPicker
+            if rewards and rewards.pendingCount and rewards.pendingCount()>0 and rewards.collect(true) then close();return end
+        end
+        heldButtons[b.RightStick]=down
+    end
     if I.UI.getMode()~=ownedMode then
         if ownedMode==I.UI.MODE.Journal then clearWindow() else close() end; return
     end
@@ -1088,6 +1106,11 @@ local function key(e)
             if allowed then diagnostic('F10 diagnostic accepted',false); open()
             else diagnostic('F10 blocked: '..tostring(reason),true) end
         end
+        return
+    end
+    if active=='Journal' and input.KEY.F7 and e.code==input.KEY.F7 then
+        local rewards=I.XB77RewardPicker
+        if rewards and rewards.collect and rewards.collect(true) then close() end
         return
     end
     if e.code==input.KEY.Y then keyboardY=true;return end

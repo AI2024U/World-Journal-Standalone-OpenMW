@@ -6,7 +6,7 @@ local core=require('openmw.core')
 local input=require('openmw.input')
 local M={}
 local root,key,tick,placing,bg=nil,nil,nil,false,nil
-local layer='XB77QuestRewardClaimR3'
+local layer='XB77QuestRewardClaimR31'
 local function clamp(n,lo,hi)return math.max(lo,math.min(hi,n))end
 function M.hide()
     if root then root:destroy();root=nil end
@@ -33,7 +33,7 @@ function M.frame(n,a,claim)
     if root and key==k then root.layout.content.label.props.textColor=color;root:update()
     else
         if root then root:destroy();root=nil end
-        if not ui.layers.indexOf(layer) then ui.layers.insertAfter('Windows',layer,{interactive=true}) end
+        if not ui.layers.indexOf(layer) then ui.layers.insertAfter(ui.layers.indexOf('Windows') and 'Windows' or 'HUD',layer,{interactive=true}) end
         bg=bg or ui.texture{path='textures/xb77/quest_rewards/reward_button_p23f.png'}
         root=ui.create{name='xb77_collect_xp_reward',layer=layer,type=ui.TYPE.Widget,
             props={position=util.vector2(x,y),size=util.vector2(w,h),ignorePointerEvents=false,propagateEvents=false},
