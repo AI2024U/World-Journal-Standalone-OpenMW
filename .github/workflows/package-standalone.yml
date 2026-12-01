@@ -1,0 +1,19 @@
+name: Package standalone World Journal candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and package local mod files
+        run: python3 tools/package_candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: World_Journal_Standalone_Candidate
+          path: dist/World_Journal_Standalone_Candidate.zip
+          if-no-files-found: error
