@@ -1,0 +1,98 @@
+name: Import standalone Quest Rewards R2 P23F candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: standalone-rewards-r2
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download exact reviewed R2 patch from candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/r2"
+          gh release download QuestRewardsR2Candidate --repo "$GITHUB_REPOSITORY" --pattern XB77_Quest_Rewards_R2_P23F.zip --dir "${RUNNER_TEMP}/r2"
+      - name: Verify archive and import only standalone reward files
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib, os, stat
+          p=Path(os.environ['RUNNER_TEMP'])/'r2/XB77_Quest_Rewards_R2_P23F.zip'
+          assert p.stat().st_size==5129721
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='c5de95be0e6ae5889a5e5a6e535a90bf14ffcf44a9c2fb712f3e66e5f64902de'
+          root=Path.cwd()
+          expected={'Data/XB77_Quest_Rewards.esm','Data/XB77_Quest_Rewards.omwscripts'}
+          expected|={'Data/scripts/xb77/quest_rewards/'+n for n in ('global.lua','player.lua','reward_menu.lua','reward_policy.lua')}
+          expected|={'Data/textures/xb77/quest_rewards/'+n for n in ('reward_button_p23f.png','reward_panel_p23f.png','reward_focus_p23f.png')}
+          expected|={f'Data/textures/xb77/quest_rewards/quest_spark_p23e_{i:02d}.png' for i in range(13)}
+          expected|={'Data/sound/xb77/quest_rewards/quest_reward_horn_p23f.wav','READ_ME_FIRST.txt','QA/mock_p23f_integration.lua','QA/RESULTS.txt'}
+          with ZipFile(p) as z:
+              assert len(z.infolist())==26 and set(z.namelist())==expected and z.testzip() is None
+              for info in z.infolist():
+                  assert not info.is_dir() and not stat.S_ISLNK(info.external_attr>>16)
+                  rel=info.filename
+                  assert not any(x in ('','.','..') for x in rel.split('/'))
+                  assert not any(c in rel for c in '\\:%')
+                  dest=root/(rel if rel.startswith('Data/') else 'qa/quest_rewards_r2/'+rel)
+                  data=z.read(info)
+                  if dest.exists():
+                      assert dest.is_file() and dest.read_bytes()==data, f'Conflicting file: {dest}'
+                  else:
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      dest.write_bytes(data)
+          assert (root/'Data/WorldJournal.omwscripts').read_text().strip()=='PLAYER: scripts/xb77/world_journal/player.lua'
+          # Permit only this custom ESM; never bundle original game masters.
+          tool=root/'tools/package_candidate.py'
+          src=tool.read_text()
+          old="p.suffix.lower() in allowed and"
+          new="(p.suffix.lower() in allowed or p == root / 'Data/XB77_Quest_Rewards.esm') and"
+          if new not in src:
+              assert src.count(old)==1
+              tool.write_text(src.replace(old,new))
+          # Include the independent reward install instructions in the normal candidate.
+          doc=root/'README.txt'
+          txt=doc.read_text()
+          heading='OPTIONAL STANDALONE QUEST REWARDS R2'
+          if heading not in txt:
+              doc.write_text(txt+'\n\n'+heading+'\n'+(root/'qa/quest_rewards_r2/READ_ME_FIRST.txt').read_text())
+          print('Verified exact R2 patch and retained P36 journal manifest.')
+          PY
+      - name: Run Lua fixture and syntax checks
+        run: |
+          set -euo pipefail
+          if ! command -v lua5.4 >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y lua5.4
+          fi
+          for file in Data/scripts/xb77/quest_rewards/*.lua; do luac5.4 -p "$file"; done
+          lua5.4 qa/quest_rewards_r2/QA/mock_p23f_integration.lua
+      - name: Build unified standalone candidate
+        run: python3 tools/package_candidate.py
+      - name: Upload test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: World_Journal_Standalone_P36_Quest_Rewards_R2_Candidate
+          path: dist/World_Journal_Standalone_Candidate.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit verified candidate source without replacing stable release
+        run: |
+          set -euo pipefail
+          git add Data/XB77_Quest_Rewards.esm Data/XB77_Quest_Rewards.omwscripts Data/scripts/xb77/quest_rewards Data/textures/xb77/quest_rewards Data/sound/xb77/quest_rewards qa/quest_rewards_r2 tools/package_candidate.py README.txt
+          if git diff --cached --quiet; then
+            echo 'R2 already imported.'
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Integrate original P23F reward presentation with standalone ESM R2 candidate'
+            git push origin HEAD:main
+          fi
