@@ -9,14 +9,14 @@ local menu=require('scripts.xb77.quest_rewards.reward_menu')
 local policy=require('scripts.xb77.quest_rewards.reward_policy')
 local progress=require('scripts.xb77.quest_rewards.claim_progress')
 local button=require('scripts.xb77.quest_rewards.claim_button')
-local function fresh() return {queue={},receipts={},order={},deferred={},celebrated={},claimAnchor={x=.025,y=.43}} end
+local function fresh() return {queue={},receipts={},order={},deferred={},celebrated={},claimAnchor={x=.390,y=.469,version=2}} end
 local state=fresh()
 local picker,request,requestAt,owned,delay=nil,nil,nil,false,0
 local reported=false
 local overlayError=false
 local lastRStick=false
 local manualId,activeId=nil,nil
-local function log(s) print('[XB77 Quest Rewards R3.1] '..s) end
+local function log(s) print('[XB77 Quest Rewards R3.2] '..s) end
 local function ack(id) core.sendGlobalEvent('XB77QR_Ack_R1',{id=id}) end
 local function offer(item)
     if not core.contentFiles.indexOf('WorldJournal.omwscripts') then return end
@@ -206,5 +206,5 @@ return {interfaceName='XB77RewardPicker',interface={isBusy=function() return pic
     onControllerButtonPress=function(id) if picker then guarded(picker.press,id) end end,
     onKeyPress=function(e) if picker then guarded(picker.key,e) elseif statsVisible() and button.move(e,state.claimAnchor) then return elseif input.KEY.F7 and e.code==input.KEY.F7 then guarded(manualClaim,false) end end,
     onSave=function() return state end,
-    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};local present={};for _,id in ipairs(state.order) do present[id]=true end;local missing={};for id in pairs(state.queue) do if not present[id] then missing[#missing+1]=id end end;table.sort(missing);for _,id in ipairs(missing) do state.order[#state.order+1]=id end;state.celebrated=state.celebrated or {};state.deferred=type(state.deferred)=='table' and state.deferred or {};state.claimAnchor=type(state.claimAnchor)=='table' and state.claimAnchor or {x=.025,y=.43};manualId=nil;activeId=nil;pcall(button.hide);delay=0;reported=false;overlayError=false;lastRStick=false;log('loaded pending='..pendingCount()) end
+    onLoad=function(d) pcall(close,false);state=type(d)=='table' and d or fresh();state.queue=state.queue or {};state.receipts=state.receipts or {};state.order=state.order or {};local present={};for _,id in ipairs(state.order) do present[id]=true end;local missing={};for id in pairs(state.queue) do if not present[id] then missing[#missing+1]=id end end;table.sort(missing);for _,id in ipairs(missing) do state.order[#state.order+1]=id end;state.celebrated=state.celebrated or {};state.deferred=type(state.deferred)=='table' and state.deferred or {};state.claimAnchor=type(state.claimAnchor)=='table' and state.claimAnchor.version==2 and state.claimAnchor or {x=.390,y=.469,version=2};manualId=nil;activeId=nil;pcall(button.hide);delay=0;reported=false;overlayError=false;lastRStick=false;log('loaded pending='..pendingCount()) end
 },eventHandlers={XB77QR_Offer_R1=offer}}

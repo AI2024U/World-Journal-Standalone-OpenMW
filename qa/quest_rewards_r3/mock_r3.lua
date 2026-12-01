@@ -32,6 +32,7 @@ quests.mg_2.finished=true;tick();tick();assert(horns==1 and widgets==1)
 key('Escape');tick();assert(widgets==0 and pl.interface.pendingCount()==1)
 for i=1,30 do tick()end;assert(widgets==0 and horns==1)
 local gs=g.engineHandlers.onSave();local ps=pl.engineHandlers.onSave()
+ps.claimAnchor={x=.025,y=.43} -- simulate R3.1 legacy saved location
 g.engineHandlers.onLoad(gs);pl.engineHandlers.onLoad(ps);tick();assert(pl.interface.pendingCount()==1 and widgets==0)
 quests.mg_3.finished=true;quests.mg_4.finished=true;mode='Dialogue';tick();assert(gold==600 and pl.interface.pendingCount()==3)
 mode=nil;tick();tick();assert(widgets==1);mode=nil;tick()
@@ -41,6 +42,9 @@ assert(pl.interface.pendingCount()==3)
 I.UI.isWindowVisible=nil
 mode='Interface';statsVisible=false;tick() -- native Stats reports hidden
 local row=shown.xb77_collect_xp_reward;assert(row and row.content.label.props.text=='Collect XP Reward (3)')
+assert(row.props.position.x==748 and row.props.position.y==506,'claim row must align under Luck at reference resolution')
+assert(row.props.size.x==189 and row.props.size.y==23 and row.content.label.props.textSize==12,'compact Stats button dimensions')
+assert(row.events.mousePress,'claim row must be clickable')
 level=5;row.events.mousePress({button=1});statsVisible=false;tick();tick();assert(shown.xb77_reward_picker_p21)
 local function claim()key('Enter');key('DownArrow');key('Enter');key('DownArrow');key('Enter');key('RightArrow');key('UpArrow');key('UpArrow');key('Enter');key('F7')end
 claim();for i=1,40 do tick()end
@@ -57,4 +61,4 @@ gs=g.engineHandlers.onSave();ps=pl.engineHandlers.onSave();g.engineHandlers.onLo
 quests.mg_2.finished=false;tick();quests.mg_2.finished=true;tick();assert(pl.interface.pendingCount()==0)
 local P=require('scripts.xb77.quest_rewards.reward_policy')
 assert(math.abs(P.rate(1)-.05)<1e-9 and math.abs(P.rate(2)-.07)<1e-9 and math.abs(P.rate(50)-1.03)<1e-9)
-print('PASS R3.1: missing Stats API, hidden Stats, Journal handoff, persistent queue, scaling, threshold carryover, three quests, no duplicates')
+print('PASS R3.2: compact Luck-row position and migration, missing Stats API, hidden Stats, Journal handoff, persistent queue, scaling, threshold carryover, three quests, no duplicates')

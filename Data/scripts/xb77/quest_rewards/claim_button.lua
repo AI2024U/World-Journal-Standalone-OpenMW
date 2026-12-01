@@ -4,9 +4,10 @@ local util=require('openmw.util')
 local async=require('openmw.async')
 local core=require('openmw.core')
 local input=require('openmw.input')
+local I=require('openmw.interfaces')
 local M={}
 local root,key,tick,placing,bg=nil,nil,nil,false,nil
-local layer='XB77QuestRewardClaimR31'
+local layer='XB77QuestRewardClaimR32'
 local function clamp(n,lo,hi)return math.max(lo,math.min(hi,n))end
 function M.hide()
     if root then root:destroy();root=nil end
@@ -22,14 +23,15 @@ end
 function M.frame(n,a,claim)
     if n<1 then M.hide();return end
     local screen=ui.screenSize();local scale=math.min(screen.x/1920,screen.y/1080)
-    local w,h=math.max(175,math.floor(270*scale)),math.max(32,math.floor(42*scale))
+    -- Match the centered RedSun Stats left pane in the verified user screenshot.
+    local w,h=math.max(1,math.floor(189*scale)),math.max(1,math.floor(23*scale))
     local x=clamp(math.floor(a.x*screen.x),0,math.max(0,screen.x-w))
     local y=clamp(math.floor(a.y*screen.y),0,math.max(0,screen.y-h))
     local k=table.concat({n,x,y,w,h,tostring(placing)},':')
     local t=math.floor(core.getRealTime()*8)
     if key==k and tick==t then return end
-    local glow=.68+.32*(.5+.5*math.sin(core.getRealTime()*math.pi))
-    local color=util.color.rgb(glow,.79*glow,.38*glow)
+    local glow=.78+.22*(.5+.5*math.sin(core.getRealTime()*math.pi))
+    local color=util.color.rgb(glow,.80*glow,.49*glow)
     if root and key==k then root.layout.content.label.props.textColor=color;root:update()
     else
         if root then root:destroy();root=nil end
@@ -39,7 +41,7 @@ function M.frame(n,a,claim)
             props={position=util.vector2(x,y),size=util.vector2(w,h),ignorePointerEvents=false,propagateEvents=false},
             content=ui.content{
                 {name='bg',type=ui.TYPE.Image,props={size=util.vector2(w,h),resource=bg,ignorePointerEvents=true}},
-                {name='label',type=ui.TYPE.Text,props={position=util.vector2(7,4),size=util.vector2(w-14,h-8),text=placing and 'Arrows to move; right-click to lock' or ('Collect XP Reward ('..n..')'),textSize=math.max(12,math.floor((placing and 15 or 21)*scale)),textColor=color,autoSize=false,ignorePointerEvents=true}}
+                {name='label',type=ui.TYPE.Text,template=I.MWUI and I.MWUI.templates and I.MWUI.templates.textNormal or nil,props={position=util.vector2(math.floor(4*scale),math.floor(2*scale)),size=util.vector2(math.max(1,w-math.floor(8*scale)),math.max(1,h-math.floor(4*scale))),text=placing and 'Arrows / right-click' or ('Collect XP Reward ('..n..')'),textSize=math.max(9,math.floor(12*scale+.5)),textColor=color,autoSize=false,ignorePointerEvents=true}}
             },
             events={mousePress=async:callback(function(e)
                 if e and e.button==3 then placing=not placing;key=nil
