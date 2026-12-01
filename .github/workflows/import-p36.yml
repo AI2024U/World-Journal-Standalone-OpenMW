@@ -1,0 +1,80 @@
+name: Import verified P36 standalone source and GIFs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-p36.yml']
+permissions:
+  contents: write
+concurrency:
+  group: standalone-p36-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve this repository's existing release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/p36"
+          gh release download WorldJournalOpenMW --repo "$GITHUB_REPOSITORY" --pattern World.Journal.Standalone.zip --dir "${RUNNER_TEMP}/p36"
+      - name: Verify and import exact P36 assets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, stat, zipfile
+          p = pathlib.Path(os.environ['RUNNER_TEMP'])/'p36/World.Journal.Standalone.zip'
+          assert p.stat().st_size == 217625678
+          with p.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == '2dcf737f2192ab403f5812875c8116ec9a7f295a26851b6640bd39a1eb8e4dda'
+          prefix = 'World-Journal-Standalone-OpenMW/'
+          root = pathlib.Path.cwd()
+          docs = {'README.md','README.txt','CONTINUITY.md','QUEST_COVERAGE.txt','.gitignore','tools/package_candidate.py'}
+          gifs = {'demos/World_Journal_01_Quest_Tracking.gif','demos/World_Journal_02_Misty_Fog.gif','demos/World_Journal_03_Local_Maps.gif'}
+          workflow = '.github/workflows/package-standalone.yml'
+          with zipfile.ZipFile(p) as z:
+              assert len(z.infolist()) == 181 and z.testzip() is None
+              entries = {}
+              for i in z.infolist():
+                  assert not i.is_dir() and i.filename.startswith(prefix)
+                  rel = i.filename[len(prefix):]
+                  assert rel and not any(x in ('','.','..') for x in rel.split('/'))
+                  assert not any(c in rel for c in '\\:%') and not stat.S_ISLNK(i.external_attr >> 16)
+                  assert rel in docs or rel in gifs or rel == workflow or (rel.startswith('Data/') and pathlib.PurePosixPath(rel).suffix in {'.png','.wav','.lua','.omwscripts'})
+                  assert rel.casefold() not in entries
+                  entries[rel.casefold()] = (rel,i)
+              assert (docs | gifs | {workflow,'Data/WorldJournal.omwscripts'}) <= {rel for rel,i in entries.values()}
+              for rel,i in entries.values():
+                  data = z.read(i)
+                  dest = root/rel
+                  if rel == 'README.md':
+                      data = data.decode().replace('P36 private test baseline.', 'P36 user-confirmed working baseline.').replace('Private test only until stock OpenMW gameplay, migration and inherited asset redistribution permissions are confirmed.', 'The author reports successful P36 gameplay testing. Save migration, comprehensive geographical coverage and inherited asset redistribution permissions remain unverified.').encode()
+                  if rel == 'CONTINUITY.md':
+                      data = data.decode().replace('verify stock 0.52 fresh-install gameplay, save migration,','record the author\'s successful P36 test and verify broader stock 0.52 compatibility, save migration,').replace('The initial repository import is private until these checks pass.', 'Repository is public at the author\'s direction; asset redistribution permissions remain unverified.').encode()
+                  if dest.exists():
+                      assert dest.is_file() and dest.read_bytes() == data, f'Existing file differs: {rel}'
+                  else:
+                      assert rel != workflow, 'Packaging workflow must already be installed'
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(data)
+          assert len(list((root/'Data/textures/xb77/world_journal/local_atlas_p34').glob('area_*.png'))) == 91
+          assert all((root/g).read_bytes()[:6] in (b'GIF87a',b'GIF89a') for g in gifs)
+          print('Verified exact release archive; imported P36 files and all three GIFs.')
+          PY
+          python3 tools/package_candidate.py
+      - name: Commit source and demo assets without modifying the existing license
+        run: |
+          set -euo pipefail
+          git add Data demos README.md README.txt CONTINUITY.md QUEST_COVERAGE.txt .gitignore tools/package_candidate.py
+          if git diff --cached --quiet; then
+            echo 'P36 already imported.'
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import verified standalone P36 and three original gameplay demos'
+            git push origin HEAD:main
+          fi
