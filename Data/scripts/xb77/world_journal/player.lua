@@ -147,6 +147,17 @@ local function markerNames()
 end
 local colors={blue=util.color.rgb(.28,.72,1),gold=util.color.rgb(.91,.74,.39),cream=util.color.rgb(.96,.87,.67),ink=util.color.rgb(.128,.08,.04),muted=util.color.rgb(.78,.73,.64)}
 local textures={}
+-- R3.6 enhanced city-only artwork and optional genuine city portraits.
+local cityArtVfsOK,cityArtVfs=pcall(require,'openmw.vfs')
+local cityArtCache={}
+local function cityArt(name,fallback)
+    if cityArtCache[name]==nil then
+        local ok,exists=false,false
+        if cityArtVfsOK then ok,exists=pcall(cityArtVfs.fileExists,'textures/xb77/world_journal/'..name..'.png') end
+        cityArtCache[name]=ok and exists==true
+    end
+    return cityArtCache[name] and name or fallback
+end
 local function tex(name)
     if not textures[name] then textures[name]=ui.texture{path='textures/xb77/world_journal/'..name..'.png'} end
     return textures[name]
@@ -678,23 +689,31 @@ render=function()
             if name then
                 local yy=259+row*59
                 image('city_row_'..row,72,yy,324,52,i==cityIndex and 'selected' or 'panel_button')
-                text('city_name_'..row,85,yy+8,300,37,name..(cityInfo.visible(seen,name) and '' or '  [Locked]'),23,colors.blue,false)
+                local unlocked=cityInfo.visible(seen,name)
+                local citySize=#name>17 and 20 or 23
+                if unlocked then
+                    text('city_name_'..row,85,yy+10,300,32,name,citySize,colors.blue,false)
+                else
+                    text('city_name_'..row,85,yy+2,300,27,name,citySize,colors.blue,false)
+                    text('city_lock_'..row,85,yy+28,300,22,'[Locked]',16,colors.muted,false)
+                end
                 hit('city_select_'..row,72,yy,324,52,function()cityInfo.explorer.inspect=false;cityInfo.directoryPage=1;cityIndex=i;safeRender()end)
             end
         end
         button('city_up',72,910,155,52,'Previous',function()chooseCity(-1)end,false)
         button('city_down',236,910,160,52,'Next',function()chooseCity(1)end,false)
         local name=cityInfo.order[cityIndex];local info=cityInfo.entries[name]
-        text('city_heading',458,211,443,67,name,46,colors.blue,false)
+        text('city_heading',458,211,443,67,name,#name>17 and 32 or (#name>13 and 38 or 46),colors.blue,false)
         text('city_map_title',973,205,850,52,name..' - City Map',36,colors.blue,false)
         if not cityInfo.visible(seen,name) then
             text('city_locked',458,309,434,180,'Undiscovered.\nVisit this city to unlock its information.',28,colors.gold,true)
             text('map_locked',1020,480,770,110,'City map locked until first visit.',32,colors.gold,true)
         else
             local y=295
-            if name=='Balmora' then image('city_view',458,y,442,179,'city_balmora_view');y=y+195 end
-            local descriptionHeight=name=='Balmora' and 155 or 235
-            text('city_description',458,y,442,descriptionHeight,info.description,25,colors.cream,true)
+            local portrait=cityArt('city_overview_r36/'..name:lower():gsub('[^%w]+','_'),name=='Balmora' and 'city_balmora_view' or nil)
+            if portrait then image('city_view',458,y,442,179,portrait);y=y+195 end
+            local descriptionHeight=portrait and 155 or 235
+            text('city_description',458,y,442,descriptionHeight,info.description,portrait and 22 or 25,colors.cream,true)
             y=y+descriptionHeight+5
             local guilds=cityInfo.explorer.data.guilds[name]
             if guilds and cityInfo.directoryPage==1 then
@@ -723,28 +742,34 @@ render=function()
             end
             local mx,my,ms=1060,278,650
             if name=='Vivec' then
-                image('city_terrain',mx,my,ms,ms,'vivec_map')
+                image('city_terrain',mx,my,ms,ms,cityArt('city_r36/vivec_map','vivec_map'))
                 for _,id in ipairs(map.order) do local tile=cantonLayers[id];local a,b,c,d=tile[1],tile[2],tile[3],tile[4]
-                    image('city_tile_'..id,mx+a/2048*ms,my+b/2048*ms,(c-a)/2048*ms,(d-b)/2048*ms,'canton_'..tile[5]..'_sharp') end
+                    local art='canton_'..tile[5]..'_sharp'
+                    image('city_tile_'..id,mx+a/2048*ms,my+b/2048*ms,(c-a)/2048*ms,(d-b)/2048*ms,cityArt('city_r36/'..art,art)) end
                 vivecGuildBadges(mx,my,ms)
                 text('map_source',975,940,850,30,'Guild badges: general canton locations',20,colors.gold,false)
             elseif name=='Seyda Neen' then
-                image('city_terrain',mx,my,ms,ms,'city_seyda_neen')
+                image('city_terrain',mx,my,ms,ms,cityArt('city_r36/city_seyda_neen','city_seyda_neen'))
                 text('map_source',975,940,850,30,'Original terrain | Hover over an entrance',20,colors.gold,false)
                 text('seyda_services',458,835,442,90,'No local Fighters, Mages or Thieves Guild hall.',20,colors.gold,true)
             elseif name=='Balmora' then
-                image('city_terrain',1010,278,790,646,'city_balmora_doors');text('map_source',975,940,850,30,'Native map | Hover over an entrance',20,colors.gold,false)
+                image('city_terrain',1010,278,790,646,cityArt('city_r36/city_balmora_doors','city_balmora_doors'));text('map_source',975,940,850,30,'Native map | Hover over an entrance',20,colors.gold,false)
                 -- Finish destroys the old UI; install new map bounds after finish below.
 
             elseif cityInfo.explorer.focused[name] then
                 local f=cityInfo.explorer.focused[name]
                 local cache='p37_city_'..name
-                if not textures[cache] then textures[cache]=ui.texture{path=f.path,offset=v(f.x,f.y),size=v(f.size,f.size)} end
+                if not textures[cache] then
+                    local enhanced=cityArt('city_r36/'..f.asset:match('[^/]+$'),nil)
+                    textures[cache]=enhanced and tex(enhanced) or ui.texture{path=f.path,offset=v(f.x,f.y),size=v(f.size,f.size)}
+                end
                 content[#content+1]={name='p37_city_terrain',type=ui.TYPE.Image,props={position=pos(mx,my),size=pos(ms,ms),resource=textures[cache],ignorePointerEvents=true}}
                 for i,d in ipairs(f.doors) do image('p37_door_'..i,mx+d.u*ms-4,my+d.v*ms-4,8,8,'marker') end
                 local badges=cityFocus.layout(f,ms)
                 for j,g in ipairs(badges) do
-                    for k=1,6 do local t=k/7;image('p37_leader_'..j..'_'..k,mx+g.px+(g.x-g.px)*t-1.5,my+g.py+(g.y-g.py)*t-1.5,3,3,'marker') end
+                    local leader=cityArt('city_r36/leader_'..g.kind,'marker')
+                    local count=math.max(1,math.ceil(math.sqrt((g.x-g.px)^2+(g.y-g.py)^2)/2.5))
+                    for k=0,count do local t=k/count;image('p37_leader_'..j..'_'..k,mx+g.px+(g.x-g.px)*t-2.5,my+g.py+(g.y-g.py)*t-2.5,5,5,leader) end
                     image('p37_guild_'..j,mx+g.x-18,my+g.y-18,36,36,g.texture)
                 end
                 if location and not location.interior and location.x and location.y then

@@ -10,6 +10,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install map processing dependency
+        run: python3 -m pip install Pillow==11.3.0
       - name: Validate and package local mod files
         run: python3 tools/package_candidate.py
       - uses: actions/upload-artifact@v4

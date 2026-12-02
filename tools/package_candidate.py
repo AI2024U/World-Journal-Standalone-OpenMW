@@ -3,6 +3,8 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 root = Path(__file__).resolve().parent.parent
+import subprocess, sys
+subprocess.run([sys.executable, str(root/'tools/build_city_r36.py'), str(root)], check=True)
 files = sorted(p for p in (root / 'Data').rglob('*') if p.is_file())
 assert files and (root / 'Data/WorldJournal.omwscripts').is_file()
 assert (root / 'Data/scripts/xb77/world_journal/player.lua').is_file()
