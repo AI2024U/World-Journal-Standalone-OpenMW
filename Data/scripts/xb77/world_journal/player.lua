@@ -12,6 +12,7 @@ local gate=require('scripts.xb77.world_journal.chord')
 local quest=require('scripts.xb77.world_journal.quest_topics')
 local exploration=require('scripts.xb77.world_journal.exploration_p32')
 local cityInfo=require('scripts.xb77.world_journal.city_information')
+local cityFocus=require('scripts.xb77.world_journal.city_focus_p37')
 local ruins=require('scripts.xb77.world_journal.ancient_ruins')
 ruins.inspect=false
 cityInfo.directory=require('scripts.xb77.world_journal.directory_p33')
@@ -23,6 +24,13 @@ do
     local ok,atlas=pcall(require,'scripts.xb77.world_journal.local_atlas_p34')
     local vfsOK,vfs=pcall(require,'openmw.vfs')
     cityInfo.explorer.atlas=validator.validate(ok and atlas or nil,vfsOK and vfs.fileExists or nil)
+    cityInfo.explorer.focused={}
+    local count=0
+    for _,name in ipairs(cityInfo.order) do
+        local built,f=pcall(cityFocus.build,name,cityInfo.explorer.atlas[name],cityInfo.explorer.data.guilds[name],vfsOK and vfs or nil)
+        if built and f then cityInfo.explorer.focused[name]=f;count=count+1 end
+    end
+    print('[XB77 World Journal R3.5] Focused settlement maps: '..count..'/28')
     if next(cityInfo.explorer.atlas)==nil then print('[XB77 World Journal P34] Native atlas not present; using existing maps') end
 end
 ruins.worldOverview=false
@@ -685,8 +693,9 @@ render=function()
         else
             local y=295
             if name=='Balmora' then image('city_view',458,y,442,179,'city_balmora_view');y=y+195 end
-            text('city_description',458,y,442,235,info.description,25,colors.cream,true)
-            y=y+240
+            local descriptionHeight=name=='Balmora' and 155 or 235
+            text('city_description',458,y,442,descriptionHeight,info.description,25,colors.cream,true)
+            y=y+descriptionHeight+5
             local guilds=cityInfo.explorer.data.guilds[name]
             if guilds and cityInfo.directoryPage==1 then
                 text('city_landmarks_heading',458,y,442,38,'Guild locations',27,colors.gold,false)
@@ -727,6 +736,22 @@ render=function()
                 image('city_terrain',1010,278,790,646,'city_balmora_doors');text('map_source',975,940,850,30,'Native map | Hover over an entrance',20,colors.gold,false)
                 -- Finish destroys the old UI; install new map bounds after finish below.
 
+            elseif cityInfo.explorer.focused[name] then
+                local f=cityInfo.explorer.focused[name]
+                local cache='p37_city_'..name
+                if not textures[cache] then textures[cache]=ui.texture{path=f.path,offset=v(f.x,f.y),size=v(f.size,f.size)} end
+                content[#content+1]={name='p37_city_terrain',type=ui.TYPE.Image,props={position=pos(mx,my),size=pos(ms,ms),resource=textures[cache],ignorePointerEvents=true}}
+                for i,d in ipairs(f.doors) do image('p37_door_'..i,mx+d.u*ms-4,my+d.v*ms-4,8,8,'marker') end
+                local badges=cityFocus.layout(f,ms)
+                for j,g in ipairs(badges) do
+                    for k=1,6 do local t=k/7;image('p37_leader_'..j..'_'..k,mx+g.px+(g.x-g.px)*t-1.5,my+g.py+(g.y-g.py)*t-1.5,3,3,'marker') end
+                    image('p37_guild_'..j,mx+g.x-18,my+g.y-18,36,36,g.texture)
+                end
+                if location and not location.interior and location.x and location.y then
+                    local u,w=nav.project(f,location.x,location.y)
+                    if u and u>.025 and u<.975 and w>.025 and w<.975 then image('p37_city_player',mx+u*ms-12,my+w*ms-12,24,24,'player_dunmer') end
+                end
+                text('map_source',975,940,850,30,'Native settlement map | Hover over entrances and guilds',20,colors.gold,false)
             else
                 overview(name,mx,my,ms)
                 text('map_source',975,940,850,30,cityInfo.explorer.atlas[name] and 'OpenMW-rendered exterior | Original building geometry' or 'Recorded exterior-cell overview | Detailed geometry pending',20,colors.gold,false)
@@ -740,6 +765,10 @@ render=function()
             local p=localAreas and pos(1060,278) or pos(1010,278)
             local z=localAreas and pos(650,650) or pos(790,646)
             cityInfo.explorer.map={x=x0+p.x,y=y0+p.y,w=z.x,h=z.y,doors=cityInfo.explorer.data.maps[name],scale=s,radius=8}
+        elseif cityInfo.visible(seen,name) and cityInfo.explorer.focused[name] then
+            local p,z=pos(1060,278),pos(650,650)
+            local _,doors=cityFocus.layout(cityInfo.explorer.focused[name],650)
+            cityInfo.explorer.map={x=x0+p.x,y=y0+p.y,w=z.x,h=z.y,doors=doors,scale=s,radius=8}
         elseif cityInfo.visible(seen,name) and name~='Vivec' and cityInfo.explorer.atlas[name] then
             local p,z=pos(1060,278),pos(650,650)
             cityInfo.explorer.map={x=x0+p.x,y=y0+p.y,w=z.x,h=z.y,doors=cityInfo.explorer.atlas[name].doors,scale=s,radius=8}
@@ -922,7 +951,7 @@ local function updateHover(now)
     cityInfo.explorer.door=door
     local w=math.floor(420*m.scale);local h=math.floor(58*m.scale)
     local x=math.min(m.x+m.w-w,math.max(m.x,p.x+12));local y=math.max(m.y,math.min(m.y+m.h-h,p.y-h-8))
-    local label=door.cell:gsub('^[^,]+, ','')
+    local label=door.label or door.cell:gsub('^[^,]+, ','')
     if cityInfo.explorer.box then
         local e=cityInfo.explorer.box
         e.layout.props.position=v(x,y);e.layout.content['door_label'].props.text=label;e:update()
